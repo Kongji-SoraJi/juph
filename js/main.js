@@ -2,6 +2,7 @@
 var searchField;
 var searchListWrapper;
 var searchSort = "";
+var latestTrackRequest;
 var audioPlayer;
 var audioCaption;
 var audioSubcaption;
@@ -1377,6 +1378,8 @@ function search_keyup(eventObj)
 function fetchPopular() { fetch_tracks("popular", "brief_all", 0); }
 function fetch_tracks(methodName, methodParam, offset)
 {
+  const request = {methodName, methodParam};
+  latestTrackRequest = request;
   var ajax = new XMLHttpRequest();
   let url = "?ajax&" + encodeURIComponent(methodName) + "=" + encodeURIComponent(methodParam) + "&matching_offset=" + encodeURIComponent(offset);
   if(methodName === "matching_tracks" && searchSort)
@@ -1386,6 +1389,7 @@ function fetch_tracks(methodName, methodParam, offset)
   ajax.open("GET", url);
   ajax.setRequestHeader("Accept", "application/json");
   ajax.addEventListener("load", function(param) {
+    if(request !== latestTrackRequest) return;
     console.log("Request for " + methodName + "=" + methodParam + " took " + (((new Date()).getTime() - param.target.requestSendedTime)/1000) + " seconds");
     process_matching_tracks(methodName, methodParam, param.target.responseText, param.target.requestSendedTime);
    });
@@ -1428,8 +1432,10 @@ function Tracklist(methodName, methodParam, tracklistJSON, requestSendedTime)
         sort.add(new Option("Length (longest first)", "length_desc"));
         sort.value = searchSort;
         sort.addEventListener("change", () => {
+          // The search field may have started another query since this list was rendered.
+          if(latestTrackRequest.methodName !== this.getMethod) return;
           searchSort = sort.value;
-          fetch_tracks(this.getMethod, this.getParam, 0);
+          fetch_tracks(this.getMethod, latestTrackRequest.methodParam, 0);
         });
       }
     }
